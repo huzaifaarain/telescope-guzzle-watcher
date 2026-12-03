@@ -2,6 +2,18 @@
 
 All notable changes to `telescope-guzzle-watcher` will be documented in this file.
 
+## v4.2.0 - 2026-12-03
+
+### What's Changed
+
+* Allow guzzlehttp/guzzle 8 by @DenTray in https://github.com/huzaifaarain/telescope-guzzle-watcher/pull/26
+
+### New Contributors
+
+* @DenTray made their first contribution in https://github.com/huzaifaarain/telescope-guzzle-watcher/pull/26
+
+**Full Changelog**: https://github.com/huzaifaarain/telescope-guzzle-watcher/compare/v4.1.0...v4.2.0
+
 ## v4.1.0 - 2026-03-20
 
 ### What's Changed
