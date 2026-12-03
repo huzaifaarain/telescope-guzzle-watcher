@@ -7,3 +7,9 @@ parameters:
         - src
     checkMissingTypehints: true
     checkExplicitMixed: true
+    ignoreErrors:
+        # Guzzle 8 types the Client config as an array shape; the factory forwards any config it receives.
+        -
+            identifier: argument.type
+            path: src/GuzzleClientFactory.php
+            reportUnmatched: false
