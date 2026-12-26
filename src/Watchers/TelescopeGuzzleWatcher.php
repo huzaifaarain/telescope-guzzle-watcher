@@ -26,7 +26,9 @@ class TelescopeGuzzleWatcher extends ClientRequestWatcher
 
     public static function createFrom(TransferStats $transferStats): void
     {
-        $instance = new self;
+        $sizeLimit = config('telescope-guzzle-watcher.size_limit');
+
+        $instance = new self(is_numeric($sizeLimit) ? ['size_limit' => $sizeLimit] : []);
         $instance->request = new Request($transferStats->getRequest());
         if ($transferStats->hasResponse()) {
             $response = $transferStats->getResponse();
@@ -48,13 +50,13 @@ class TelescopeGuzzleWatcher extends ClientRequestWatcher
         $incomingEntry = IncomingEntry::make([
             'method' => $this->request->method(),
             'uri' => strtok($this->request->url(), '?'),
-            'headers' => $this->headers($this->request->headers()),
+            'headers' => $this->hideHeaders($this->request->headers(), 'except_request_headers'),
             'payload' => [
                 'query_string' => $this->queryString($this->request),
                 'payload' => $this->payload($this->input($this->request)),
             ],
             'response_status' => $this->response instanceof Response ? $this->response->status() : null,
-            'response_headers' => $this->response instanceof Response ? $this->headers($this->response->headers()) : null,
+            'response_headers' => $this->response instanceof Response ? $this->hideHeaders($this->response->headers(), 'except_response_headers') : null,
             'response' => $this->response instanceof Response ? $this->response($this->response) : null,
             'duration' => $this->response instanceof Response ? $this->duration($this->response) : null,
         ]);
@@ -116,6 +118,25 @@ class TelescopeGuzzleWatcher extends ClientRequestWatcher
         }
 
         return $tags;
+    }
+
+    /**
+     * Format the headers and hide the values of those listed under the given config key.
+     *
+     * @param  array<array-key, mixed>  $headers
+     * @return array<array-key, mixed>
+     */
+    private function hideHeaders(array $headers, string $configKey): array
+    {
+        $headers = $this->headers($headers);
+
+        foreach ((array) config('telescope-guzzle-watcher.'.$configKey, []) as $name) {
+            if (is_string($name) && isset($headers[strtolower($name)])) {
+                $headers[strtolower($name)] = '********';
+            }
+        }
+
+        return $headers;
     }
 
     #[Override]
