@@ -113,6 +113,55 @@ final class TelescopeGuzzleWatcherTest extends TestCase
     }
 
     #[Test]
+    public function it_hides_the_configured_headers(): void
+    {
+        Telescope::$shouldRecord = true;
+
+        config()->set('telescope-guzzle-watcher.except_request_headers', ['X-Api-Key']);
+        config()->set('telescope-guzzle-watcher.except_response_headers', ['x-session-token']);
+
+        $stats = $this->makeTransferStats(
+            method: 'GET',
+            uri: 'https://example.com',
+            requestHeaders: ['X-Api-Key' => ['request-secret'], 'X-Session-Token' => ['visible']],
+            response: new PsrResponse(200, ['X-Session-Token' => 'response-secret', 'X-Api-Key' => 'visible'])
+        );
+
+        TelescopeGuzzleWatcher::createFrom($stats);
+
+        $content = Telescope::$entriesQueue[0]->content;
+
+        $this->assertSame('********', $content['headers']['x-api-key']);
+        $this->assertSame('visible', $content['headers']['x-session-token']);
+        $this->assertSame('********', $content['response_headers']['x-session-token']);
+        $this->assertSame('visible', $content['response_headers']['x-api-key']);
+    }
+
+    #[Test]
+    public function it_applies_the_configured_size_limit(): void
+    {
+        Telescope::$shouldRecord = true;
+
+        $body = json_encode(['data' => str_repeat('a', 2000)], JSON_THROW_ON_ERROR);
+
+        foreach ([null, 1, 3] as $sizeLimit) {
+            config()->set('telescope-guzzle-watcher.size_limit', $sizeLimit);
+
+            TelescopeGuzzleWatcher::createFrom($this->makeTransferStats(
+                method: 'GET',
+                uri: 'https://example.com',
+                response: new PsrResponse(200, ['Content-Type' => 'application/json'], $body)
+            ));
+        }
+
+        $responses = array_map(static fn ($entry): mixed => $entry->content['response'], Telescope::$entriesQueue);
+
+        $this->assertSame(['data' => str_repeat('a', 2000)], $responses[0]);
+        $this->assertSame('Purged By Telescope', $responses[1]);
+        $this->assertSame(['data' => str_repeat('a', 2000)], $responses[2]);
+    }
+
+    #[Test]
     public function it_skips_recording_when_telescope_not_recording(): void
     {
         Telescope::$shouldRecord = false;
